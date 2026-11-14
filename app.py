@@ -131,7 +131,7 @@ if st.session_state.active_tab == "chat":
         with st.chat_message("assistant", avatar="logo.png"):
             message_placeholder = st.empty()
             full_response = ""
-                   client = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
+        client = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
         message_placeholder = st.empty()
         full_response = ""
         system_instruction = "أنت Anas AI، مساعد تعليمي وبرمجي ذكي تم تطويرك بواسطة أنس إبراهيم. أجب باللغة العربية بأسلوب منظم وواضح."
