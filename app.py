@@ -162,3 +162,4 @@ elif st.session_state.active_tab == "study":
             if st.button("✨ ابدأ المذاكرة والأسئلة في الشات", type="primary", use_container_width=True):
                 study_prompt = f"أنا طالب في {grade} - {term} - نظام تعليم ({edu_type}). ابدأ معي المذاكرة واسألني أسئلة تدريبية في منهجي."
                 st.session_state.messages.append({"role": "user", "content": study_prompt})
+                
