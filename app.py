@@ -6,58 +6,91 @@ from datetime import datetime
 
 # 1. إعدادات الصفحة
 st.set_page_config(
-    page_title="Anas AI - المساعد الذكي الشامل",
+    page_title="Anas AI",
     page_icon="logo.png",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# 2. تنسيق CSS احترافي (وضع ليلي، RTL، إضاءة نيون، وتنسيق الأزرار)
+# 2. تنسيق CSS احترافي (القائمة على الشمال، خلفية داكنة، وإضاءة نيون لصندوق الشات)
 st.markdown("""
 <style>
 @import url('https://googleapis.com');
 
 html, body, [class*="css"] {
     font-family: 'Cairo', sans-serif;
+}
+
+/* خلفية الموقع الرئيسية */
+.stApp {
+    background: radial-gradient(circle at top center, #131c31 0%, #090d16 100%);
+    color: #f8fafc;
+}
+
+/* القائمة الجانبية على اليسار */
+[data-testid="stSidebar"] {
+    background-color: #0d1322;
+    border-right: 1px solid #1e293b;
     direction: rtl;
     text-align: right;
 }
 
-.stApp {
-    background-color: #0b0f19;
-    color: #ffffff;
+/* تنسيق النصوص العربية في المحتوى الرئيسي */
+.rtl-text {
+    direction: rtl;
+    text-align: right;
 }
 
-[data-testid="stSidebar"] {
-    background-color: #111827;
-    border-left: 1px solid #1f2937;
-}
-
+/* بطاقة المطور في القائمة الجانبية */
 .dev-card {
-    background: linear-gradient(145deg, #1e293b, #0f172a);
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(139, 92, 246, 0.1));
     padding: 15px;
-    border-radius: 12px;
-    border: 1px solid #334155;
-    margin: 10px 0;
+    border-radius: 14px;
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    margin: 12px 0;
     text-align: center;
-    color: #38bdf8;
+    color: #e2e8f0;
+    font-size: 14px;
 }
 
-/* إضاءة نيون لصندوق إدخال الرسائل */
+/* إضاءة نيون لصندوق إدخال الرسائل في الأسفل */
 [data-testid="stChatInput"] {
-    border-radius: 20px !important;
+    border-radius: 25px !important;
     border: 2px solid #8b5cf6 !important;
-    box-shadow: 0 0 20px rgba(139, 92, 246, 0.4), 0 0 40px rgba(56, 189, 248, 0.2) !important;
-    background-color: #111827 !important;
+    box-shadow: 0 0 25px rgba(139, 92, 246, 0.45), 0 0 50px rgba(56, 189, 248, 0.25) !important;
+    background-color: #0f172a !important;
+    direction: rtl;
 }
 
-/* تنسيق بطاقات البرمجة */
-.prog-card {
-    background-color: #1e293b;
+/* تنسيق رسائل الشات */
+[data-testid="stChatMessage"] {
+    background-color: rgba(30, 41, 59, 0.6);
+    border: 1px solid #1e293b;
+    border-radius: 16px;
     padding: 15px;
-    border-radius: 10px;
-    border-right: 4px solid #38bdf8;
     margin-bottom: 10px;
+    direction: rtl;
+    text-align: right;
+}
+
+/* بطاقات مسارات البرمجة */
+.prog-card {
+    background: linear-gradient(145deg, #162033, #0f172a);
+    padding: 18px;
+    border-radius: 14px;
+    border-right: 4px solid #38bdf8;
+    border-top: 1px solid #1e293b;
+    margin-bottom: 15px;
+    direction: rtl;
+    text-align: right;
+    transition: transform 0.2s;
+}
+.prog-card a {
+    color: #38bdf8;
+    text-decoration: none;
+    font-weight: 600;
+    display: inline-block;
+    margin-top: 6px;
 }
 
 #MainMenu {visibility: hidden;}
@@ -65,7 +98,7 @@ footer {visibility: hidden;}
 </style>
 """, unsafe_allow_html=True)
 
-# 3. تهيئة المتغيرات (Session State)
+# 3. تهيئة المتغيرات
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "logged_in" not in st.session_state:
@@ -74,24 +107,40 @@ if "user_email" not in st.session_state:
     st.session_state.user_email = ""
 if "file_context" not in st.session_state:
     st.session_state.file_context = ""
+if "current_page" not in st.session_state:
+    st.session_state.current_page = "💬 المحادثة الذكية"
 
-# 4. دالة تحويل الصور لـ Base64 لقراءتها بالذكاء الاصطناعي
 def encode_image(image_file):
     return base64.b64encode(image_file.getvalue()).decode('utf-8')
 
-# 5. القائمة الجانبية (Sidebar)
+# 4. القائمة الجانبية (على اليسار)
 with st.sidebar:
-    st.image("logo.png", width=120)
-    st.markdown("### في خدمتك دائماً")
+    col_logo1, col_logo2, col_logo3 = st.columns([1, 2, 1])
+    with col_logo2:
+        st.image("logo.png", width=110)
+        
+    st.markdown("<h3 style='text-align: center; color: #38bdf8; margin-top: 0;'>Anas AI</h3>", unsafe_allow_html=True)
     
     st.markdown("""
     <div class="dev-card">
-        تم تطوير وبرمجة Anas AI<br>
-        <b>بواسطة المطور: أنس إبراهيم</b>
+        تم التطوير والبرمجة<br>
+        <b style="color: #38bdf8; font-size: 16px;">بواسطة: أنس إبراهيم</b>
     </div>
     """, unsafe_allow_html=True)
-    
-    # --- أزرار التحكم وحفظ الشات ---
+
+    # قائمة التنقل بين الصفحات
+    st.markdown("#### 🧭 القائمة الرئيسية")
+    page = st.radio(
+        "اختر القسم:",
+        ["💬 المحادثة الذكية", "🎓 الأسئلة الدراسية والبرمجة"],
+        index=0 if st.session_state.current_page == "💬 المحادثة الذكية" else 1,
+        label_visibility="collapsed"
+    )
+    st.session_state.current_page = page
+
+    st.divider()
+
+    # أزرار التحكم وحفظ الشات
     col_btn1, col_btn2 = st.columns(2)
     with col_btn1:
         if st.button("🗑️ مسح الشات", use_container_width=True):
@@ -103,49 +152,47 @@ with st.sidebar:
         st.download_button(
             label="💾 حفظ الشات",
             data=chat_text if chat_text else "لا توجد محادثة بعد",
-            file_name=f"AnasAI_chat_{datetime.now().strftime('%Y%m%d_%H%M')}.txt",
+            file_name=f"AnasAI_{datetime.now().strftime('%Y%m%d_%H%M')}.txt",
             mime="text/plain",
             use_container_width=True
         )
 
     st.divider()
 
-    # --- قسم رفع الملفات والصور ---
+    # رفع الملفات والصور
     st.markdown("#### 📎 رفع ملفات أو صور")
-    uploaded_file = st.file_uploader("ارفع ملف PDF أو صورة للسؤال عنها", type=["pdf", "png", "jpg", "jpeg"])
+    uploaded_file = st.file_uploader("ارفع PDF أو صورة لتحليلها", type=["pdf", "png", "jpg", "jpeg"], label_visibility="collapsed")
     
     image_base64 = None
     if uploaded_file is not None:
         if uploaded_file.type == "application/pdf":
             pdf_reader = pypdf.PdfReader(uploaded_file)
             text = ""
-            for page in pdf_reader.pages:
-                text += page.extract_text() or ""
+            for page_pdf in pdf_reader.pages:
+                text += page_pdf.extract_text() or ""
             st.session_state.file_context = text[:15000]
-            st.success("✅ تم قراءة ملف الـ PDF بنجاح!")
+            st.success("✅ تم قراءة الـ PDF بنجاح!")
         else:
             st.image(uploaded_file, caption="الصورة المرفوعة", use_container_width=True)
             image_base64 = encode_image(uploaded_file)
-            st.success("✅ الصورة جاهزة للتحليل!")
+            st.success("✅ الصورة جاهزة للسؤال!")
 
     st.divider()
 
-    # --- قسم تسجيل الدخول ---
-    st.markdown("#### 🔒 تسجيل الدخول")
+    # تسجيل الدخول
+    st.markdown("#### 🔒 حساب المستخدم")
     if not st.session_state.logged_in:
         st.link_button("🌐 الدخول بحساب Google", "https://google.com", use_container_width=True)
-        
         with st.form("login_form"):
             email = st.text_input("البريد الإلكتروني", placeholder="name@example.com")
             password = st.text_input("كلمة المرور", type="password", placeholder="••••••••")
-            submit = st.form_submit_button("🚀 تسجيل الدخول", use_container_width=True)
-            if submit:
+            if st.form_submit_button("🚀 تسجيل الدخول", use_container_width=True):
                 if email and len(password) >= 6:
                     st.session_state.logged_in = True
                     st.session_state.user_email = email
                     st.rerun()
                 else:
-                    st.error("أدخل إيميل صحيح وكلمة مرور (6 أحرف على الأقل)")
+                    st.error("تأكد من الإيميل وكلمة المرور (6 أحرف على الأقل)")
     else:
         st.success(f"مرحباً: {st.session_state.user_email}")
         if st.button("🚪 تسجيل الخروج", use_container_width=True):
@@ -153,108 +200,79 @@ with st.sidebar:
             st.session_state.user_email = ""
             st.rerun()
 
-# 6. الهيدر الرئيسي للموقع
-col_h1, col_h2 = st.columns([1, 5])
-with col_h1:
-    st.image("logo.png", width=100)
-with col_h2:
-    st.markdown("<h1 style='margin-bottom: 0; font-size: 38px;'>Anas AI</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='color: #94a3b8;'>🚀 تم التطوير بواسطة: أنس إبراهيم | مساعدك الذكي للدراسة والبرمجة</p>", unsafe_allow_html=True)
+# 5. الهيدر الرئيسي المنسق في منتصف الشاشة
+st.markdown("""
+<div style="text-align: center; padding: 10px 0 20px 0;">
+    <h1 style="font-size: 46px; font-weight: 800; background: linear-gradient(90deg, #38bdf8, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 5px;">
+        Anas AI
+    </h1>
+    <p style="color: #94a3b8; font-size: 16px;">
+        🚀 مساعدك الذكي المتكامل للدراسة، البرمجة، وتحليل الصور والملفات
+    </p>
+</div>
+""", unsafe_allow_html=True)
 
-# 7. التبويبات الرئيسية (الشات العام vs قسم الأسئلة الدراسية والبرمجة)
-tab_chat, tab_study = st.tabs(["💬 المحادثة الذكية", "🎓 الأسئلة الدراسية وتعلم البرمجة"])
-
-# ==================== التبويب الثاني: الأسئلة الدراسية والبرمجة ====================
-with tab_study:
-    st.markdown("### 📚 المركز التعليمي والبرمجي")
-    st.write("اختر مسارك التعليمي للوصول للشروحات أو توليد أسئلة دراسية مخصصة:")
+# ==================== الصفحة الأولى: المحادثة الذكية ====================
+if st.session_state.current_page == "💬 المحادثة الذكية":
     
-    with st.container():
-        # 1. السن الدراسي
-        grade = st.selectbox(
-            "1️⃣ اختر السن الدراسي:",
-            [
-                "اختر الصف الدراسي...",
-                "الصف الأول الابتدائي", "الصف الثاني الابتدائي", "الصف الثالث الابتدائي",
-                "الصف الرابع الابتدائي", "الصف الخامس الابتدائي", "الصف السادس الابتدائي",
-                "الصف الأول الإعدادي", "الصف الثاني الإعدادي", "الصف الثالث الإعدادي",
-                "الصف الأول الثانوي", "الصف الثاني الثانوي", "الصف الثالث الثانوي",
-                "المرحلة الجامعية"
-            ]
-        )
-        
-        # 2. الترم الدراسي
-        term = st.radio(
-            "2️⃣ اختر الترم الدراسي:",
-            ["الترم الأول", "الترم الثاني"]
-        )
-        
-        # 3. نوع التعليم
-        edu_type = st.radio(
-            "3️⃣ نظام التعليم:",
-            ["عربي", "لغات (Languages)"]
-        )
-        
-        if grade != "اختر الصف الدراسي...":
-            if st.button("✨ ابدأ المذاكرة والأسئلة لهذا الصف في الشات", type="primary"):
-                study_prompt = f"أنا طالب في {grade} - {term} - نظام تعليم ({edu_type}). ساعدني في المذاكرة واسألني أسئلة تدريبية في منهجي."
-                st.session_state.messages.append({"role": "user", "content": study_prompt})
-                st.info("✅ تم تجهيز Anas AI لمنهجك! انتقل لتبويب (المحادثة الذكية) بالأعلى للبدء.")
+    # رسالة ترحيبية إذا كانت المحادثة فارغة
+    if len(st.session_state.messages) == 0:
+        st.markdown("""
+        <div style="text-align: center; background-color: rgba(30, 41, 59, 0.4); padding: 25px; border-radius: 16px; border: 1px dashed #334155; margin: 20px auto; max-width: 700px; direction: rtl;">
+            <h4 style="color: #38bdf8; margin-bottom: 8px;">👋 أهلاً بك في Anas AI!</h4>
+            <p style="color: #cbd5e1; font-size: 15px; margin: 0;">
+                اكتب سؤالك في الصندوق المضيء بالأسفل، أو ارفع صورة أو ملف PDF من القائمة الجانبية وسأقوم بشرحه لك فوراً.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
 
-    st.divider()
-
-    # 4. قسم تعلم البرمجة ولينكات الشرح الكاملة
-    with st.expander("4️⃣ 💻 تعلم البرمجة بالكامل (مسارات وروابط مجانية)", expanded=True):
-        st.markdown("اختر المسار البرمجي للوصول لأفضل مصادر الشرح المجانية بالكامل:")
-        
-        prog_col1, prog_col2 = st.columns(2)
-        with prog_col1:
-            st.markdown("""
-            <div class="prog-card">
-                <h4>🐍 أساسيات البرمجة و Python</h4>
-                <p>تعلم البرمجة من الصفر وحتى بناء مشاريع الذكاء الاصطناعي.</p>
-                <a href="https://youtube.com" target="_blank">🔗 كورس بايثون كامل (الزيرو)</a><br>
-                <a href="https://w3schools.com" target="_blank">🔗 مرجع W3Schools التفاعلي</a>
-            </div>
-            """, unsafe_allow_html=True)
-            
-            st.markdown("""
-            <div class="prog-card">
-                <h4>🌐 تطوير المواقع (Web Development)</h4>
-                <p>تعلم HTML, CSS, JavaScript وبناء مواقع متكاملة.</p>
-                <a href="https://elzero.org" target="_blank">🔗 مسار الفرونت إند الكامل</a><br>
-                <a href="https://freecodecamp.org" target="_blank">🔗 منصة FreeCodeCamp بشهادات مجانية</a>
-            </div>
-            """, unsafe_allow_html=True)
-
-        with prog_col2:
-            st.markdown("""
-            <div class="prog-card">
-                <h4>🤖 الذكاء الاصطناعي وتعلم الآلة</h4>
-                <p>مدخل شامل لبناء نماذج AI وتحليل البيانات.</p>
-                <a href="https://kaggle.com" target="_blank">🔗 دورات Kaggle العملية المجانية</a><br>
-                <a href="https://huggingface.co" target="_blank">🔗 كورس Hugging Face للنماذج اللغوية</a>
-            </div>
-            """, unsafe_allow_html=True)
-            
-            st.markdown("""
-            <div class="prog-card">
-                <h4>📱 تطبيقات الموبايل (Flutter & Dart)</h4>
-                <p>برمجة تطبيقات أندرويد وآيفون بكود واحد.</p>
-                <a href="https://flutter.dev" target="_blank">🔗 التوثيق الرسمي لـ Flutter</a><br>
-                <a href="https://youtube.com" target="_blank">🔗 شروحات Flutter باللغة العربية</a>
-            </div>
-            """, unsafe_allow_html=True)
-
-# ==================== التبويب الأول: المحادثة الذكية ====================
-with tab_chat:
     client = OpenAI(
         base_url="https://groq.com",
-        api_key=st.secrets.get("GROQ_API_KEY", "ضع_مفتاح_GROQ_هنا")
+        api_key=st.secrets.get("GROQ_API_KEY", "")
     )
 
+    # عرض سجل المحادثة
     for message in st.session_state.messages:
         avatar = "logo.png" if message["role"] == "assistant" else None
         with st.chat_message(message["role"], avatar=avatar):
             st.markdown(message["content"])
 
+    # صندوق إدخال الرسائل (سيظهر الآن في الأسفل بوضوح)
+    if prompt := st.chat_input("اكتب رسالتك هنا لـ Anas AI..."):
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
+
+        with st.chat_message("assistant", avatar="logo.png"):
+            message_placeholder = st.empty()
+            full_response = ""
+            
+            system_instruction = "أنت Anas AI، مساعد تعليمي وبرمجي ذكي تم تطويرك بواسطة أنس إبراهيم. أجب باللغة العربية بأسلوب منظم وواضح."
+            if st.session_state.file_context:
+                system_instruction += f"\n\nاعتمد في إجابتك على محتوى الملف المرفوع:\n{st.session_state.file_context}"
+
+            try:
+                if image_base64:
+                    model_to_use = "llama-3.2-11b-vision-preview"
+                    api_messages = [
+                        {
+                            "role": "user",
+                            "content": [
+                                {"type": "text", "text": prompt},
+                                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}}
+                            ]
+                        }
+                    ]
+                else:
+                    model_to_use = "llama-3.3-70b-versatile"
+                    api_messages = [{"role": "system", "content": system_instruction}] + [
+                        {"role": m["role"], "content": m["content"]} for m in st.session_state.messages
+                    ]
+
+                stream = client.chat.completions.create(
+                    model=model_to_use,
+                    messages=api_messages,
+                    stream=True,
+                )
+                
+                for chunk in stream:
