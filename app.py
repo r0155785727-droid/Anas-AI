@@ -237,7 +237,7 @@ if st.session_state.current_page == "💬 المحادثة الذكية":
 
             try:
                 if image_base64:
-                    model_to_use = "llama-3.3-11b-vision-preview"
+                    model_to_use = "llama-3.1-8b-instant"
                     api_messages = [
                         {
                             "role": "user",
