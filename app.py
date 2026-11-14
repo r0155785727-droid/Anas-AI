@@ -1,5 +1,7 @@
 import streamlit as st
-from openai import OpenAI
+from google import genai
+from google.genai import types
+import base64
 import pypdf
 import base64
 from datetime import datetime
@@ -129,22 +131,46 @@ if st.session_state.active_tab == "chat":
         with st.chat_message("assistant", avatar="logo.png"):
             message_placeholder = st.empty()
             full_response = ""
-            system_instruction = "أنت Anas AI، مساعد تعليمي وبرمجي ذكي تم تطويرك بواسطة أنس إبراهيم. أجب باللغة العربية بأسلوب منظم وواضح."
-            if st.session_state.file_context:
-                system_instruction += f"\n\nاعتمد في إجابتك على محتوى الملف المرفوع:\n{st.session_state.file_context}"
+                   client = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
+        message_placeholder = st.empty()
+        full_response = ""
+        system_instruction = "أنت Anas AI، مساعد تعليمي وبرمجي ذكي تم تطويرك بواسطة أنس إبراهيم. أجب باللغة العربية بأسلوب منظم وواضح."
+        if st.session_state.get("file_context"):
+            system_instruction += f"\n\nاعتمد في إجابتك على محتوى الملف المرفوع:\n{st.session_state.file_context}"
 
-            if image_base64:
-                model_to_use = "gemini-2.5-flash"
-                api_messages = [{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}}]}]
-            else:
-                model_to_use ="gemini-2.5-flash"
-                api_messages = [{"role": "system", "content": system_instruction}] + [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
+        chat_history = []
+        for m in st.session_state.messages[:-1]:
+            role = "user" if m["role"] == "user" else "model"
+            chat_history.append(types.Content(role=role, parts=[types.Part.from_text(text=m["content"])]))
 
-            response = client.chat.completions.create(model=model_to_use, messages=api_messages)
-            full_response = next(iter(response.choices)).message.content
-            message_placeholder.markdown(full_response)
+        current_parts = [types.Part.from_text(text=prompt)]
+        if image_base64:
+            img_bytes = base64.b64decode(image_base64.split(",")[-1])
+            current_parts.append(types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg"))
+        chat_history.append(types.Content(role="user", parts=current_parts))
 
+        models_to_try = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
+        for model_name in models_to_try:
+            try:
+                response_stream = client.models.generate_content_stream(
+                    model=model_name,
+                    contents=chat_history,
+                    config=types.GenerateContentConfig(system_instruction=system_instruction)
+                )
+                for chunk in response_stream:
+                    if chunk.text:
+                        full_response += chunk.text
+                        message_placeholder.markdown(full_response + "▌")
+                message_placeholder.markdown(full_response)
+                break
+            except Exception:
+                continue
+
+        if full_response:
             st.session_state.messages.append({"role": "assistant", "content": full_response})
+        else:
+            st.error("تعذر الاتصال بالخادم حالياً، يرجى المحاولة مرة أخرى.")
+
 
 elif st.session_state.active_tab == "study":
     st.markdown("<div class='rtl-text'><h3>📚 المركز التعليمي والبرمجي</h3></div>", unsafe_allow_html=True)
