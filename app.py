@@ -134,7 +134,7 @@ if st.session_state.active_tab == "chat":
                 model_to_use = "llama-3.2-11b-vision-preview"
                 api_messages = [{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}}]}]
             else:
-            model_to_use = next(m.id for m in client.models.list().data if ("llama" in m.id or "qwen" in m.id or "gemma" in m.id) and "guard" not in m.id and "vision" not in m.id)
+                model_to_use = next(m.id for m in client.models.list().data if ("llama" in m.id or "qwen" in m.id or "gemma" in m.id) and "guard" not in m.id and "vision" not in m.id)
                 api_messages = [{"role": "system", "content": system_instruction}] + [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
 
             response = client.chat.completions.create(model=model_to_use, messages=api_messages)
