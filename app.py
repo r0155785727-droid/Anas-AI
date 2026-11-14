@@ -24,7 +24,6 @@ html, body, [class*="css"] {
     color: #f8fafc;
 }
 
-/* تثبيت القائمة الجانبية على اليسار */
 [data-testid="stSidebar"] {
     background-color: #0d1322;
     border-right: 1px solid #1e293b;
@@ -98,15 +97,15 @@ if "user_email" not in st.session_state:
     st.session_state.user_email = ""
 if "file_context" not in st.session_state:
     st.session_state.file_context = ""
-if "current_page" not in st.session_state:
-    st.session_state.current_page = "💬 المحادثة الذكية"
+if "active_tab" not in st.session_state:
+    st.session_state.active_tab = "chat"
 
 def encode_image(image_file):
     return base64.b64encode(image_file.getvalue()).decode('utf-8')
 
-# القائمة الجانبية
+# ==================== القائمة الجانبية ====================
 with st.sidebar:
-    col_l1, col_l2, col_l3 = st.columns([1, 2, 1])
+    col_l1, col_l2, col_l3 = st.columns()
     with col_l2:
         st.image("logo.png", width=110)
         
@@ -119,14 +118,14 @@ with st.sidebar:
     </div>
     """, unsafe_allow_html=True)
 
-    st.markdown("#### 🧭 القائمة الرئيسية")
-    page = st.radio(
-        "اختر القسم:",
-        ["💬 المحادثة الذكية", "🎓 الأسئلة الدراسية والبرمجة"],
-        index=0 if st.session_state.current_page == "💬 المحادثة الذكية" else 1,
-        label_visibility="collapsed"
-    )
-    st.session_state.current_page = page
+    st.markdown("#### 🧭 التنقل السريع")
+    if st.button("💬 المحادثة الذكية", use_container_width=True, type="primary" if st.session_state.active_tab == "chat" else "secondary"):
+        st.session_state.active_tab = "chat"
+        st.rerun()
+        
+    if st.button("🎓 الأسئلة الدراسية والبرمجة", use_container_width=True, type="primary" if st.session_state.active_tab == "study" else "secondary"):
+        st.session_state.active_tab = "study"
+        st.rerun()
 
     st.divider()
 
@@ -187,7 +186,7 @@ with st.sidebar:
             st.session_state.user_email = ""
             st.rerun()
 
-# الهيدر الرئيسي
+# ==================== الهيدر الرئيسي ====================
 st.markdown("""
 <div style="text-align: center; padding: 10px 0 20px 0;">
     <h1 style="font-size: 46px; font-weight: 800; background: linear-gradient(90deg, #38bdf8, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 5px;">
@@ -199,8 +198,8 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# الصفحة الأولى: المحادثة
-if st.session_state.current_page == "💬 المحادثة الذكية":
+# ==================== الصفحة 1: المحادثة الذكية ====================
+if st.session_state.active_tab == "chat":
     if len(st.session_state.messages) == 0:
         st.markdown("""
         <div style="text-align: center; background-color: rgba(30, 41, 59, 0.4); padding: 25px; border-radius: 16px; border: 1px dashed #334155; margin: 20px auto; max-width: 700px; direction: rtl;">
@@ -211,9 +210,9 @@ if st.session_state.current_page == "💬 المحادثة الذكية":
         </div>
         """, unsafe_allow_html=True)
 
+    api_endpoint = "".join(["https://api.", "groq", ".com/openai/v1"])
     client = OpenAI(
-            base_url="https://api." + "groq.com" + "/openai/v1",
-
+        base_url=api_endpoint,
         api_key=st.secrets.get("GROQ_API_KEY", "")
     )
 
@@ -237,7 +236,7 @@ if st.session_state.current_page == "💬 المحادثة الذكية":
 
             try:
                 if image_base64:
-                    model_to_use = "llama-3.1-8b-instant"
+                    model_to_use = "llama-3.2-11b-vision-preview"
                     api_messages = [
                         {
                             "role": "user",
@@ -248,7 +247,7 @@ if st.session_state.current_page == "💬 المحادثة الذكية":
                         }
                     ]
                 else:
-                    model_to_use = "llama-3.1-70b-versatile"
+                    model_to_use = "llama-3.1-8b-instant"
                     api_messages = [{"role": "system", "content": system_instruction}] + [
                         {"role": m["role"], "content": m["content"]} for m in st.session_state.messages
                     ]
@@ -260,7 +259,7 @@ if st.session_state.current_page == "💬 المحادثة الذكية":
                 )
                 
                 for chunk in stream:
-                    content_piece = chunk.choices[0].delta.content
+                    content_piece = chunk.choices.delta.content
                     if content_piece is not None:
                         full_response += content_piece
                         message_placeholder.markdown(full_response + "▌")
@@ -268,9 +267,3 @@ if st.session_state.current_page == "💬 المحادثة الذكية":
                 message_placeholder.markdown(full_response)
                 st.session_state.messages.append({"role": "assistant", "content": full_response})
             except Exception as e:
-                st.error(f"حدث خطأ في الاتصال: {str(e)}")
-
-# الصفحة الثانية: الأسئلة الدراسية والبرمجة
-elif st.session_state.current_page == "🎓 الأسئلة الدراسية والبرمجة":
-    st.markdown("<div class='rtl-text'><h3>📚 المركز التعليمي والبرمجي</h3></div>", unsafe_allow_html=True)
-    
