@@ -1,6 +1,8 @@
 import streamlit as st
 from google import genai
 from google.genai import types
+from supabase import create_client
+supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 import base64
 import pypdf
 import base64
@@ -29,7 +31,8 @@ footer {visibility: hidden;}
 """, unsafe_allow_html=True)
 
 if "messages" not in st.session_state:
-    st.session_state.messages = []
+    saved = supabase.table("messages").select("*").order("id").execute()
+    st.session_state.messages = [{"role": row["role"], "content": row["content"]} for row in saved.data]
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
 if "user_email" not in st.session_state:
@@ -60,8 +63,9 @@ with st.sidebar:
     st.divider()
     col_btn1, col_btn2 = st.columns(2)
     with col_btn1:
-        if st.button("🗑️ مسح الشات", use_container_width=True):
+        if st.button(" مسح الشات", use_container_width=True):
             st.session_state.messages = []
+            supabase.table("messages").insert({"role": "user", "content": prompt}).execute()
             st.session_state.file_context = ""
             st.rerun()
     with col_btn2:
@@ -123,6 +127,8 @@ if st.session_state.active_tab == "chat":
 
     if prompt := st.chat_input("اكتب رسالتك هنا لـ Anas AI..."):
         st.session_state.messages.append({"role": "user", "content": prompt})
+        supabase.table("messages").insert({"role": "user", "content": prompt}).execute()
+
         with st.chat_message("user"):
             st.markdown(prompt)
 
@@ -166,6 +172,7 @@ if st.session_state.active_tab == "chat":
 
         if full_response:
             st.session_state.messages.append({"role": "assistant", "content": full_response})
+            supabase.table("messages").insert({"role": "assistant", "content": full_response}).execute()
         else:
             st.error("تعذر الاتصال بالخادم حالياً، يرجى المحاولة مرة أخرى.")
 
