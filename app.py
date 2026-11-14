@@ -212,7 +212,8 @@ if st.session_state.current_page == "💬 المحادثة الذكية":
         """, unsafe_allow_html=True)
 
     client = OpenAI(
-        base_url="https://groq.com",
+            base_url="https://api." + "groq.com" + "/openai/v1",
+
         api_key=st.secrets.get("GROQ_API_KEY", "")
     )
 
