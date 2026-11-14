@@ -20,6 +20,7 @@ html, body, [class*="css"] { font-family: 'Cairo', sans-serif; }
 .prog-card a { color: #38bdf8; text-decoration: none; font-weight: 600; display: inline-block; margin-top: 6px; }
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
+header {visibility: hidden;}
 </style>
 """, unsafe_allow_html=True)
 
