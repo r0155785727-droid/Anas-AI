@@ -134,14 +134,17 @@ if st.session_state.active_tab == "chat":
                 model_to_use = "llama-3.2-11b-vision-preview"
                 api_messages = [{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}}]}]
             else:
-                model_to_use = next(m.id for m in client.models.list().data if "whisper" not in m.id)
-            model_to_use = next(m.id for m in client.models.list().data if ("llama" in m.id or "qwen" in m.id or "gemma" in m.id) and "guard" not in m.id and "vision" not in m.id)
+                model_to_use = "llama-3.1-8b-instant"
+                model_to_use = client.models.list().data[0].id
                 api_messages = [{"role": "system", "content": system_instruction}] + [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
 
-            response = client.chat.completions.create(model=model_to_use, messages=api_messages)
-            full_response = next(iter(response.choices)).message.content
+            stream = client.chat.completions.create(model=model_to_use, messages=api_messages, stream=True)
+            for chunk in stream:
+                content_piece = chunk.choices.delta.content
+                if content_piece is not None:
+                    full_response += content_piece
+                    message_placeholder.markdown(full_response + "▌")
             message_placeholder.markdown(full_response)
-
             st.session_state.messages.append({"role": "assistant", "content": full_response})
 
 elif st.session_state.active_tab == "study":
