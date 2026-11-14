@@ -237,7 +237,7 @@ if st.session_state.current_page == "💬 المحادثة الذكية":
 
             try:
                 if image_base64:
-                    model_to_use = "llama-3.1-11b-vision-preview"
+                    model_to_use = "llama-3.3-11b-vision-preview"
                     api_messages = [
                         {
                             "role": "user",
@@ -248,7 +248,7 @@ if st.session_state.current_page == "💬 المحادثة الذكية":
                         }
                     ]
                 else:
-                    model_to_use = "llama-3.3-70b-versatile"
+                    model_to_use = "llama-3.1-70b-versatile"
                     api_messages = [{"role": "system", "content": system_instruction}] + [
                         {"role": m["role"], "content": m["content"]} for m in st.session_state.messages
                     ]
