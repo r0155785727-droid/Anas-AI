@@ -20,7 +20,9 @@ html, body, [class*="css"] { font-family: 'Cairo', sans-serif; }
 .prog-card a { color: #38bdf8; text-decoration: none; font-weight: 600; display: inline-block; margin-top: 6px; }
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
-header {visibility: hidden;}
+    [data-testid="stHeader"] { background-color: rgba(0,0,0,0); }
+    [data-testid="stDecoration"] { display: none; }
+    [data-testid="collapsedControl"] { color: #38bdf8 !important; background-color: #1e293b; border-radius: 8px; padding: 4px; }
 </style>
 """, unsafe_allow_html=True)
 
