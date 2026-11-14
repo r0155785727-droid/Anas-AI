@@ -115,8 +115,6 @@ if st.session_state.active_tab == "chat":
     if len(st.session_state.messages) == 0:
         st.markdown("<div style='text-align: center; background-color: rgba(30, 41, 59, 0.4); padding: 25px; border-radius: 16px; border: 1px dashed #334155; margin: 20px auto; max-width: 700px; direction: rtl;'><h4 style='color: #38bdf8; margin-bottom: 8px;'>👋 أهلاً بك في Anas AI!</h4><p style='color: #cbd5e1; font-size: 15px; margin: 0;'>اكتب سؤالك في الصندوق المضيء بالأسفل، أو ارفع صورة أو ملف PDF من القائمة الجانبية وسأقوم بشرحه لك فوراً.</p></div>", unsafe_allow_html=True)
 
-    api_endpoint = "".join(["https://generativelanguage.", "googleapis", ".com/v1beta/openai/"])
-    client = OpenAI(base_url=api_endpoint, api_key=st.secrets.get("GEMINI_API_KEY", ""))
 
     for message in st.session_state.messages:
         avatar = "logo.png" if message["role"] == "assistant" else None
