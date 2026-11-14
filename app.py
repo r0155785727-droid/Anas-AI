@@ -103,7 +103,6 @@ if "active_tab" not in st.session_state:
 def encode_image(image_file):
     return base64.b64encode(image_file.getvalue()).decode('utf-8')
 
-# ==================== القائمة الجانبية ====================
 with st.sidebar:
     col_l1, col_l2, col_l3 = st.columns()
     with col_l2:
@@ -186,7 +185,6 @@ with st.sidebar:
             st.session_state.user_email = ""
             st.rerun()
 
-# ==================== الهيدر الرئيسي ====================
 st.markdown("""
 <div style="text-align: center; padding: 10px 0 20px 0;">
     <h1 style="font-size: 46px; font-weight: 800; background: linear-gradient(90deg, #38bdf8, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 5px;">
@@ -198,7 +196,6 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# ==================== الصفحة 1: المحادثة الذكية ====================
 if st.session_state.active_tab == "chat":
     if len(st.session_state.messages) == 0:
         st.markdown("""
@@ -234,36 +231,43 @@ if st.session_state.active_tab == "chat":
             if st.session_state.file_context:
                 system_instruction += f"\n\nاعتمد في إجابتك على محتوى الملف المرفوع:\n{st.session_state.file_context}"
 
-            try:
-                if image_base64:
-                    model_to_use = "llama-3.2-11b-vision-preview"
-                    api_messages = [
-                        {
-                            "role": "user",
-                            "content": [
-                                {"type": "text", "text": prompt},
-                                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}}
-                            ]
-                        }
-                    ]
-                else:
-                    model_to_use = "llama-3.1-8b-instant"
-                    api_messages = [{"role": "system", "content": system_instruction}] + [
-                        {"role": m["role"], "content": m["content"]} for m in st.session_state.messages
-                    ]
+            if image_base64:
+                model_to_use = "llama-3.2-11b-vision-preview"
+                api_messages = [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt},
+                            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}}
+                        ]
+                    }
+                ]
+            else:
+                model_to_use = "llama-3.1-8b-instant"
+                api_messages = [{"role": "system", "content": system_instruction}] + [
+                    {"role": m["role"], "content": m["content"]} for m in st.session_state.messages
+                ]
 
-                stream = client.chat.completions.create(
-                    model=model_to_use,
-                    messages=api_messages,
-                    stream=True,
-                )
-                
-                for chunk in stream:
-                    content_piece = chunk.choices.delta.content
-                    if content_piece is not None:
-                        full_response += content_piece
-                        message_placeholder.markdown(full_response + "▌")
-                        
-                message_placeholder.markdown(full_response)
-                st.session_state.messages.append({"role": "assistant", "content": full_response})
-            except Exception as e:
+            stream = client.chat.completions.create(
+                model=model_to_use,
+                messages=api_messages,
+                stream=True,
+            )
+            
+            for chunk in stream:
+                content_piece = chunk.choices.delta.content
+                if content_piece is not None:
+                    full_response += content_piece
+                    message_placeholder.markdown(full_response + "▌")
+                    
+            message_placeholder.markdown(full_response)
+            st.session_state.messages.append({"role": "assistant", "content": full_response})
+
+elif st.session_state.active_tab == "study":
+    st.markdown("<div class='rtl-text'><h3>📚 المركز التعليمي والبرمجي</h3></div>", unsafe_allow_html=True)
+    
+    col_study1, col_study2 = st.columns()
+    
+    with col_study1:
+        st.markdown("<div class='rtl-text'><h4>🎯 إعداد الأسئلة الدراسية</h4></div>", unsafe_allow_html=True)
+        grade = st.selectbox(
