@@ -137,13 +137,10 @@ if st.session_state.active_tab == "chat":
                 model_to_use = client.models.list().data[0].id
                 api_messages = [{"role": "system", "content": system_instruction}] + [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
 
-            stream = client.chat.completions.create(model=model_to_use, messages=api_messages, stream=True)
-            for chunk in stream:
-                content_piece = chunk.choices.delta.content
-                if content_piece is not None:
-                    full_response += content_piece
-                    message_placeholder.markdown(full_response + "▌")
+            response = client.chat.completions.create(model=model_to_use, messages=api_messages)
+            full_response = next(iter(response.choices)).message.content
             message_placeholder.markdown(full_response)
+
             st.session_state.messages.append({"role": "assistant", "content": full_response})
 
 elif st.session_state.active_tab == "study":
