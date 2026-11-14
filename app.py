@@ -20,6 +20,7 @@ html, body, [class*="css"] { font-family: 'Cairo', sans-serif; }
 .prog-card a { color: #38bdf8; text-decoration: none; font-weight: 600; display: inline-block; margin-top: 6px; }
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
+header {visibility: hidden;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -134,17 +135,13 @@ if st.session_state.active_tab == "chat":
                 model_to_use = "llama-3.2-11b-vision-preview"
                 api_messages = [{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}}]}]
             else:
-                model_to_use = "llama-3.1-8b-instant"
-                model_to_use = client.models.list().data[0].id
+                model_to_use = next(m.id for m in client.models.list().data if ("llama" in m.id or "qwen" in m.id or "gemma" in m.id) and "guard" not in m.id and "vision" not in m.id)
                 api_messages = [{"role": "system", "content": system_instruction}] + [{"role": m["role"], "content": m["content"]} for m in st.session_state.messages]
 
-            stream = client.chat.completions.create(model=model_to_use, messages=api_messages, stream=True)
-            for chunk in stream:
-                content_piece = chunk.choices.delta.content
-                if content_piece is not None:
-                    full_response += content_piece
-                    message_placeholder.markdown(full_response + "▌")
+            response = client.chat.completions.create(model=model_to_use, messages=api_messages)
+            full_response = next(iter(response.choices)).message.content
             message_placeholder.markdown(full_response)
+
             st.session_state.messages.append({"role": "assistant", "content": full_response})
 
 elif st.session_state.active_tab == "study":
@@ -162,4 +159,3 @@ elif st.session_state.active_tab == "study":
             if st.button("✨ ابدأ المذاكرة والأسئلة في الشات", type="primary", use_container_width=True):
                 study_prompt = f"أنا طالب في {grade} - {term} - نظام تعليم ({edu_type}). ابدأ معي المذاكرة واسألني أسئلة تدريبية في منهجي."
                 st.session_state.messages.append({"role": "user", "content": study_prompt})
-                
