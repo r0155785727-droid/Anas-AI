@@ -249,7 +249,7 @@ elif st.session_state.mode == "voice":
         stage_placeholder.markdown(html, unsafe_allow_html=True)
 
     render_character()
-    c_left, c_mid, c_right = st.columns()
+    c_left, c_mid, c_right = st.columns([1, 2, 1])
     with c_mid:
         voice_input = st.audio_input("اضغط للتحدث بالميكروفون")
 
