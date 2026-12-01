@@ -25,15 +25,12 @@ html, body, [class*="css"] { font-family: 'Cairo', sans-serif; }
 .dev-card { background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(139, 92, 246, 0.1)); padding: 15px; border-radius: 14px; border: 1px solid rgba(56, 189, 248, 0.3); margin: 12px 0; text-align: center; color: #e2e8f0; font-size: 14px; }
 [data-testid="stChatInput"] { border-radius: 25px !important; border: 2px solid #8b5cf6 !important; box-shadow: 0 0 25px rgba(139, 92, 246, 0.45), 0 0 50px rgba(56, 189, 248, 0.25) !important; background-color: #0f172a !important; direction: rtl; }
 [data-testid="stChatMessage"] { background-color: rgba(30, 41, 59, 0.6); border: 1px solid #1e293b; border-radius: 16px; padding: 15px; margin-bottom: 10px; direction: rtl; text-align: right; }
-.prog-card { background: linear-gradient(145deg, #162033, #0f172a); padding: 18px; border-radius: 14px; border-right: 4px solid #38bdf8; border-top: 1px solid #1e293b; margin-bottom: 15px; direction: rtl; text-align: right; }
-.prog-card a { color: #38bdf8; text-decoration: none; font-weight: 600; display: inline-block; margin-top: 6px; }
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
 [data-testid="stHeader"] { background-color: rgba(0,0,0,0); }
 [data-testid="stDecoration"] { display: none; }
 [data-testid="collapsedControl"] { color: #38bdf8 !important; background-color: #1e293b; border-radius: 8px; padding: 4px; }
 
-/* تنسيق وحركة الأفاتار التفاعلي */
 .avatar-stage {
     display: flex;
     flex-direction: column;
@@ -91,29 +88,27 @@ def get_avatar_base64():
             return base64.b64encode(f.read()).decode()
     return ""
 
-# اختيار الصوت المناسب تلقائياً حسب لغة الرد
 def get_voice_for_text(text):
     try:
         lang = detect(text)
-    except:
+    except Exception:
         lang = "ar"
     voices = {
-        "ar": "ar-EG-ShakirNeural",      # صوت شاب مصري طبيعي
-        "en": "en-US-GuyNeural",         # إنجليزي
-        "fr": "fr-FR-HenriNeural",       # فرنسي
-        "es": "es-ES-AlvaroNeural",      # إسباني
-        "de": "de-DE-ConradNeural",      # ألماني
-        "it": "it-IT-DiegoNeural",       # إيطالي
-        "tr": "tr-TR-AhmetNeural",       # تركي
-        "ru": "ru-RU-DmitryNeural",      # روسي
-        "ja": "ja-JP-KeitaNeural",       # ياباني
-        "ko": "ko-KR-InJoonNeural",      # كوري
-        "zh-cn": "zh-CN-YunxiNeural",    # صيني
+        "ar": "ar-EG-ShakirNeural",
+        "en": "en-US-GuyNeural",
+        "fr": "fr-FR-HenriNeural",
+        "es": "es-ES-AlvaroNeural",
+        "de": "de-DE-ConradNeural",
+        "it": "it-IT-DiegoNeural",
+        "tr": "tr-TR-AhmetNeural",
+        "ru": "ru-RU-DmitryNeural",
+        "ja": "ja-JP-KeitaNeural",
+        "ko": "ko-KR-InJoonNeural",
+        "zh-cn": "zh-CN-YunxiNeural",
     }
     return voices.get(lang, "ar-EG-ShakirNeural")
 
 async def generate_speech(text, output_file="reply.mp3"):
-    # تنظيف النص من الرموز والعلامات عشان النطق يبقى سلس
     clean_text = re.sub(r'[*#`_~>\[\]\(\)]', '', text)
     voice = get_voice_for_text(clean_text)
     communicate = edge_tts.Communicate(clean_text, voice)
@@ -214,5 +209,20 @@ with st.sidebar:
         with st.form("login_form"):
             email = st.text_input("البريد الإلكتروني", placeholder="name@example.com")
             password = st.text_input("كلمة المرور", type="password", placeholder="••••••••")
-            if st.form_submit_button("🚀 تسجيل الدخول", use_container_width=True):
+            submitted = st.form_submit_button("🚀 تسجيل الدخول", use_container_width=True)
+            if submitted:
                 if email and len(password) >= 6:
+                    st.session_state.logged_in = True
+                    st.session_state.user_email = email
+                    st.rerun()
+                else:
+                    st.error("تأكد من الإيميل وكلمة المرور")
+    else:
+        st.success(f"مرحباً: {st.session_state.user_email}")
+        if st.button("🚪 تسجيل الخروج", use_container_width=True):
+            st.session_state.logged_in = False
+            st.session_state.user_email = ""
+            st.rerun()
+
+st.markdown("""
+<div style="text-align: center; padding: 5px 0 10px 0;">
