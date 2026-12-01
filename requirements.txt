@@ -3,3 +3,6 @@ google-genai
 pypdf
 pillow
 supabase
+edge-tts
+langdetect
+
