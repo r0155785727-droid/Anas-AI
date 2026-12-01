@@ -2,13 +2,18 @@ import streamlit as st
 from google import genai
 from google.genai import types
 from supabase import create_client
-supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 import base64
 import pypdf
-import base64
 from datetime import datetime
+import asyncio
+import edge_tts
+from langdetect import detect
+import os
+import re
 
-st.set_page_config(page_title="Anas AI", page_icon="logo.png", layout="wide", initial_sidebar_state="expanded")
+supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+
+st.set_page_config(page_title="Anas AI", page_icon="avatar.png", layout="wide", initial_sidebar_state="expanded")
 
 st.markdown("""
 <style>
@@ -24,9 +29,41 @@ html, body, [class*="css"] { font-family: 'Cairo', sans-serif; }
 .prog-card a { color: #38bdf8; text-decoration: none; font-weight: 600; display: inline-block; margin-top: 6px; }
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
-    [data-testid="stHeader"] { background-color: rgba(0,0,0,0); }
-    [data-testid="stDecoration"] { display: none; }
-    [data-testid="collapsedControl"] { color: #38bdf8 !important; background-color: #1e293b; border-radius: 8px; padding: 4px; }
+[data-testid="stHeader"] { background-color: rgba(0,0,0,0); }
+[data-testid="stDecoration"] { display: none; }
+[data-testid="collapsedControl"] { color: #38bdf8 !important; background-color: #1e293b; border-radius: 8px; padding: 4px; }
+
+/* تنسيق وحركة الأفاتار التفاعلي */
+.avatar-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: 5px auto 15px auto;
+}
+.avatar-ring {
+    width: 155px;
+    height: 155px;
+    border-radius: 50%;
+    padding: 5px;
+    background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+    box-shadow: 0 0 25px rgba(56, 189, 248, 0.5);
+    transition: all 0.3s ease;
+}
+.avatar-ring.speaking {
+    animation: pulseTalk 0.6s infinite alternate;
+    box-shadow: 0 0 40px rgba(139, 92, 246, 0.95), 0 0 70px rgba(56, 189, 248, 0.7);
+}
+.avatar-ring img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+@keyframes pulseTalk {
+    0% { transform: scale(1); }
+    100% { transform: scale(1.07); }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -41,16 +78,99 @@ if "file_context" not in st.session_state:
     st.session_state.file_context = ""
 if "active_tab" not in st.session_state:
     st.session_state.active_tab = "chat"
+if "voice_enabled" not in st.session_state:
+    st.session_state.voice_enabled = True
 
 def encode_image(image_file):
     return base64.b64encode(image_file.getvalue()).decode('utf-8')
 
+def get_avatar_base64():
+    img_path = "avatar.png" if os.path.exists("avatar.png") else "logo.png"
+    if os.path.exists(img_path):
+        with open(img_path, "rb") as f:
+            return base64.b64encode(f.read()).decode()
+    return ""
+
+# اختيار الصوت المناسب تلقائياً حسب لغة الرد
+def get_voice_for_text(text):
+    try:
+        lang = detect(text)
+    except:
+        lang = "ar"
+    voices = {
+        "ar": "ar-EG-ShakirNeural",      # صوت شاب مصري طبيعي
+        "en": "en-US-GuyNeural",         # إنجليزي
+        "fr": "fr-FR-HenriNeural",       # فرنسي
+        "es": "es-ES-AlvaroNeural",      # إسباني
+        "de": "de-DE-ConradNeural",      # ألماني
+        "it": "it-IT-DiegoNeural",       # إيطالي
+        "tr": "tr-TR-AhmetNeural",       # تركي
+        "ru": "ru-RU-DmitryNeural",      # روسي
+        "ja": "ja-JP-KeitaNeural",       # ياباني
+        "ko": "ko-KR-InJoonNeural",      # كوري
+        "zh-cn": "zh-CN-YunxiNeural",    # صيني
+    }
+    return voices.get(lang, "ar-EG-ShakirNeural")
+
+async def generate_speech(text, output_file="reply.mp3"):
+    # تنظيف النص من الرموز والعلامات عشان النطق يبقى سلس
+    clean_text = re.sub(r'[*#`_~>\[\]\(\)]', '', text)
+    voice = get_voice_for_text(clean_text)
+    communicate = edge_tts.Communicate(clean_text, voice)
+    await communicate.save(output_file)
+
+def render_avatar_and_audio(audio_b64=None):
+    avatar_b64 = get_avatar_base64()
+    if not avatar_b64:
+        return
+    if audio_b64:
+        html_code = f"""
+        <div class="avatar-stage">
+            <div id="anas-avatar" class="avatar-ring speaking">
+                <img src="data:image/png;base64,{avatar_b64}" alt="Anas AI">
+            </div>
+            <p id="status-txt" style="color: #38bdf8; font-size: 13px; margin-top: 8px; font-weight: 600;">🎙️ أنس بيتكلم معاك...</p>
+            <audio id="anas-audio" autoplay controls style="height: 32px; margin-top: 5px; border-radius: 20px;">
+                <source src="data:audio/mp3;base64,{audio_b64}" type="audio/mp3">
+            </audio>
+        </div>
+        <script>
+            var audio = document.getElementById("anas-audio");
+            var ring = document.getElementById("anas-avatar");
+            var statusTxt = document.getElementById("status-txt");
+            if (audio) {{
+                audio.onended = function() {{
+                    ring.classList.remove("speaking");
+                    statusTxt.innerText = "🟢 جاهز للدردشة";
+                }};
+                audio.onpause = function() {{
+                    ring.classList.remove("speaking");
+                }};
+                audio.onplay = function() {{
+                    ring.classList.add("speaking");
+                }};
+            }}
+        </script>
+        """
+    else:
+        html_code = f"""
+        <div class="avatar-stage">
+            <div class="avatar-ring">
+                <img src="data:image/png;base64,{avatar_b64}" alt="Anas AI">
+            </div>
+            <p style="color: #94a3b8; font-size: 13px; margin-top: 8px;">🟢 صاحبك الذكي جاهز في أي وقت</p>
+        </div>
+        """
+    st.markdown(html_code, unsafe_allow_html=True)
+
 with st.sidebar:
     c1, c2, c3 = st.columns([1, 2, 1])
     with c2:
-        st.image("logo.png", width=110)
+        st.image("avatar.png" if os.path.exists("avatar.png") else "logo.png", width=110)
     st.markdown("<h3 style='text-align: center; color: #38bdf8; margin-top: 0;'>Anas AI</h3>", unsafe_allow_html=True)
     st.markdown("<div class='dev-card'>تم التطوير والبرمجة<br><b style='color: #38bdf8; font-size: 16px;'>بواسطة: أنس إبراهيم</b></div>", unsafe_allow_html=True)
+
+    st.session_state.voice_enabled = st.toggle("🔊 تفعيل صوت الأفاتار التلقائي", value=st.session_state.voice_enabled)
 
     st.markdown("#### 🧭 التنقل السريع")
     if st.button("💬 المحادثة الذكية", use_container_width=True, type="primary" if st.session_state.active_tab == "chat" else "secondary"):
@@ -63,9 +183,9 @@ with st.sidebar:
     st.divider()
     col_btn1, col_btn2 = st.columns(2)
     with col_btn1:
-        if st.button(" مسح الشات", use_container_width=True):
+        if st.button("🗑️ مسح الشات", use_container_width=True):
             st.session_state.messages = []
-            supabase.table("messages").insert({"role": "user", "content": prompt}).execute()
+            supabase.table("messages").delete().neq("id", 0).execute()
             st.session_state.file_context = ""
             st.rerun()
     with col_btn2:
@@ -96,99 +216,3 @@ with st.sidebar:
             password = st.text_input("كلمة المرور", type="password", placeholder="••••••••")
             if st.form_submit_button("🚀 تسجيل الدخول", use_container_width=True):
                 if email and len(password) >= 6:
-                    st.session_state.logged_in = True
-                    st.session_state.user_email = email
-                    st.rerun()
-                else:
-                    st.error("تأكد من الإيميل وكلمة المرور")
-    else:
-        st.success(f"مرحباً: {st.session_state.user_email}")
-        if st.button("🚪 تسجيل الخروج", use_container_width=True):
-            st.session_state.logged_in = False
-            st.session_state.user_email = ""
-            st.rerun()
-
-st.markdown("""
-<div style="text-align: center; padding: 10px 0 20px 0;">
-    <h1 style="font-size: 46px; font-weight: 800; background: linear-gradient(90deg, #38bdf8, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 5px;">Anas AI</h1>
-    <p style="color: #94a3b8; font-size: 16px;">🚀 مساعدك الذكي المتكامل للدراسة، البرمجة، وتحليل الصور والملفات</p>
-</div>
-""", unsafe_allow_html=True)
-
-if st.session_state.active_tab == "chat":
-    if len(st.session_state.messages) == 0:
-        st.markdown("<div style='text-align: center; background-color: rgba(30, 41, 59, 0.4); padding: 25px; border-radius: 16px; border: 1px dashed #334155; margin: 20px auto; max-width: 700px; direction: rtl;'><h4 style='color: #38bdf8; margin-bottom: 8px;'>👋 أهلاً بك في Anas AI!</h4><p style='color: #cbd5e1; font-size: 15px; margin: 0;'>اكتب سؤالك في الصندوق المضيء بالأسفل، أو ارفع صورة أو ملف PDF من القائمة الجانبية وسأقوم بشرحه لك فوراً.</p></div>", unsafe_allow_html=True)
-
-
-    for message in st.session_state.messages:
-        avatar = "logo.png" if message["role"] == "assistant" else None
-        with st.chat_message(message["role"], avatar=avatar):
-            st.markdown(message["content"])
-
-    if prompt := st.chat_input("اكتب رسالتك هنا لـ Anas AI..."):
-        st.session_state.messages.append({"role": "user", "content": prompt})
-        supabase.table("messages").insert({"role": "user", "content": prompt}).execute()
-
-        with st.chat_message("user"):
-            st.markdown(prompt)
-
-        with st.chat_message("assistant", avatar="logo.png"):
-            message_placeholder = st.empty()
-            full_response = ""
-        client = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
-        message_placeholder = st.empty()
-        full_response = ""
-        system_instruction = "أنت Anas AI، مساعد تعليمي وبرمجي ذكي تم تطويرك بواسطة أنس إبراهيم. أجب باللغة العربية بأسلوب منظم وواضح."
-        if st.session_state.get("file_context"):
-            system_instruction += f"\n\nاعتمد في إجابتك على محتوى الملف المرفوع:\n{st.session_state.file_context}"
-
-        chat_history = []
-        for m in st.session_state.messages[:-1]:
-            role = "user" if m["role"] == "user" else "model"
-            chat_history.append(types.Content(role=role, parts=[types.Part.from_text(text=m["content"])]))
-
-        current_parts = [types.Part.from_text(text=prompt)]
-        if image_base64:
-            img_bytes = base64.b64decode(image_base64.split(",")[-1])
-            current_parts.append(types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg"))
-        chat_history.append(types.Content(role="user", parts=current_parts))
-
-        models_to_try = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
-        for model_name in models_to_try:
-            try:
-                response_stream = client.models.generate_content_stream(
-                    model=model_name,
-                    contents=chat_history,
-                    config=types.GenerateContentConfig(system_instruction=system_instruction)
-                )
-                for chunk in response_stream:
-                    if chunk.text:
-                        full_response += chunk.text
-                        message_placeholder.markdown(full_response + "▌")
-                message_placeholder.markdown(full_response)
-                break
-            except Exception:
-                continue
-
-        if full_response:
-            st.session_state.messages.append({"role": "assistant", "content": full_response})
-            supabase.table("messages").insert({"role": "assistant", "content": full_response}).execute()
-        else:
-            st.error("تعذر الاتصال بالخادم حالياً، يرجى المحاولة مرة أخرى.")
-
-
-elif st.session_state.active_tab == "study":
-    st.markdown("<div class='rtl-text'><h3>📚 المركز التعليمي والبرمجي</h3></div>", unsafe_allow_html=True)
-    col_study1, col_study2 = st.columns(2)
-
-    with col_study1:
-        st.markdown("<div class='rtl-text'><h4>🎯 إعداد الأسئلة الدراسية</h4></div>", unsafe_allow_html=True)
-        grades_list = ["اختر الصف الدراسي...", "الصف الأول الابتدائي", "الصف الثاني الابتدائي", "الصف الثالث الابتدائي", "الصف الرابع الابتدائي", "الصف الخامس الابتدائي", "الصف السادس الابتدائي", "الصف الأول الإعدادي", "الصف الثاني الإعدادي", "الصف الثالث الإعدادي", "الصف الأول الثانوي", "الصف الثاني الثانوي", "الصف الثالث الثانوي", "المرحلة الجامعية"]
-        grade = st.selectbox("1️⃣ اختر السن الدراسي:", grades_list)
-        term = st.radio("2️⃣ اختر الترم الدراسي:", ["الترم الأول", "الترم الثاني"])
-        edu_type = st.radio("3️⃣ نظام التعليم:", ["عربي", "لغات (Languages)"])
-
-        if grade != "اختر الصف الدراسي...":
-            if st.button("✨ ابدأ المذاكرة والأسئلة في الشات", type="primary", use_container_width=True):
-                study_prompt = f"أنا طالب في {grade} - {term} - نظام تعليم ({edu_type}). ابدأ معي المذاكرة واسألني أسئلة تدريبية في منهجي."
-                st.session_state.messages.append({"role": "user", "content": study_prompt})
