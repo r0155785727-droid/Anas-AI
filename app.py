@@ -93,7 +93,7 @@ def extract_markdown_tables(text):
 
 def ask_gemini_stream(contents, sys_instruction):
     client = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
-    models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
+    models = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-pro"]
     for attempt in range(2):
         for model_name in models:
             try:
@@ -108,7 +108,7 @@ def ask_gemini_stream(contents, sys_instruction):
 
 def ask_gemini_direct(contents, sys_instruction):
     client = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
-    models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
+    models = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-pro"]
     for attempt in range(2):
         for model_name in models:
             try:
@@ -207,15 +207,15 @@ if st.session_state.mode == "chat":
             st.markdown(msg["content"])
             if msg["role"] == "assistant":
                 tables = extract_markdown_tables(msg["content"])
-                cols = st.columns()
-                with cols:
+                cols = st.columns([1, 1, 3])
+                with cols[0]:
                     if st.button("قراءة الإجابة", key=f"read_{idx}"):
                         asyncio.run(synthesize_audio(msg["content"], "read_msg.mp3"))
                         with open("read_msg.mp3", "rb") as f:
                             st.session_state.read_audio_b64 = base64.b64encode(f.read()).decode()
                         st.rerun()
                 if tables:
-                    with cols:
+                    with cols[1]:
                         st.download_button(label="حفظ الجدول", data="\n\n".join(tables), file_name=f"AnasAI_Table_{idx+1}.md", mime="text/markdown", key=f"tbl_{idx}")
 
     if prompt := st.chat_input("اكتب رسالتك هنا..."):
