@@ -86,23 +86,23 @@ def extract_markdown_tables(text):
 
 def ask_gemini_stream(contents, sys_instruction):
     client = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
-    for model_name in ["gemini-3.8-flash", "gemini-3.8-flash-lite"]:
+    for model_name in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
         try:
             response = client.models.generate_content_stream(model=model_name, contents=contents, config=types.GenerateContentConfig(system_instruction=sys_instruction))
             for chunk in response:
                 if chunk.text: yield chunk.text
             return
         except Exception: continue
-    yield "حدث ضغط مؤقت على الخادم، يرجى إعادة المحاولة."
+    yield "انا اسف لاكن هناك ضغط اعد المحاوله."
 
 def ask_gemini_direct(contents, sys_instruction):
     client = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
-    for model_name in ["gemini-3.8-flash", "gemini-3.8-flash-lite"]:
+    for model_name in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
         try:
             res = client.models.generate_content(model=model_name, contents=contents, config=types.GenerateContentConfig(system_instruction=sys_instruction))
             return res.text
         except Exception: continue
-    return "حدث ضغط مؤقت على الخادم، يرجى المحاولة مرة أخرى."
+    return "انا اسف لاكن هناك ضغط اعد المحاوله."
 with st.sidebar:
     st.markdown("<div class='brand-box'><p class='brand-title'>ANAS AI</p><p class='brand-sub'>تطوير وبرمجة: أنس إبراهيم</p></div>", unsafe_allow_html=True)
     st.markdown("**أوضاع التشغيل**")
