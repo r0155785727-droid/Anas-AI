@@ -89,7 +89,7 @@ if prompt := st.chat_input("اتكلم مع صاحبك Anas AI بأي لغة..."
         if up and up.type != "application/pdf":
             contents.append(types.Part.from_bytes(data=up.getvalue(), mime_type=up.type))
         try:
-            res = client.models.generate_content(model="gemini-2.5-flash", contents=contents, config=types.GenerateContentConfig(system_instruction=sys_msg))
+            res = client.models.generate_content(model="gemini-3.8-flash", contents=contents, config=types.GenerateContentConfig(system_instruction=sys_msg))
             reply = res.text
         except Exception as e:
             reply = f"معلش يا صاحبي حصلت مشكلة: {e}"
