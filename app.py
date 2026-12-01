@@ -5,8 +5,23 @@ from supabase import create_client
 import base64, pypdf, asyncio, edge_tts, os, re, time
 from langdetect import detect
 
-supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 st.set_page_config(page_title="Anas AI", page_icon="logo.png", layout="wide", initial_sidebar_state="expanded")
+
+@st.cache_resource
+def init_clients():
+    sb = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+    ai = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
+    return sb, ai
+
+supabase, gemini_client = init_clients()
+
+@st.cache_data
+def get_avatar_b64():
+    for fname in ["avatar_half.png", "avatar.png", "logo.png"]:
+        if os.path.exists(fname):
+            with open(fname, "rb") as f:
+                return base64.b64encode(f.read()).decode()
+    return ""
 
 st.markdown("""
 <style>
@@ -63,13 +78,6 @@ for key, default in [
 def is_valid_email(email):
     return bool(re.match(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", email.strip()))
 
-def get_avatar_b64():
-    for fname in ["avatar_half.png", "avatar.png", "logo.png"]:
-        if os.path.exists(fname):
-            with open(fname, "rb") as f:
-                return base64.b64encode(f.read()).decode()
-    return ""
-
 def get_voice_for_lang(text):
     try: lang = detect(text)
     except Exception: lang = "ar"
@@ -92,31 +100,29 @@ def extract_markdown_tables(text):
     return tables
 
 def ask_gemini_stream(contents, sys_instruction):
-    client = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
-    models = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-pro"]
+    models = ["gemini-3.8-flash-lite", "gemini-3.8-flash", "gemini-3.8-pro"]
     for attempt in range(2):
         for model_name in models:
             try:
-                response = client.models.generate_content_stream(model=model_name, contents=contents, config=types.GenerateContentConfig(system_instruction=sys_instruction))
+                response = gemini_client.models.generate_content_stream(model=model_name, contents=contents, config=types.GenerateContentConfig(system_instruction=sys_instruction))
                 for chunk in response:
                     if chunk.text: yield chunk.text
                 return
             except Exception:
                 continue
-        time.sleep(1.5)
+        time.sleep(1.0)
     yield "الخادم مشغول حالياً، يرجى المحاولة مرة أخرى."
 
 def ask_gemini_direct(contents, sys_instruction):
-    client = genai.Client(api_key=st.secrets.get("GEMINI_API_KEY", ""))
-    models = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-pro"]
+    models = ["gemini-3.8-flash-lite", "gemini-3.8-flash", "gemini-3.8-pro"]
     for attempt in range(2):
         for model_name in models:
             try:
-                res = client.models.generate_content(model=model_name, contents=contents, config=types.GenerateContentConfig(system_instruction=sys_instruction))
+                res = gemini_client.models.generate_content(model=model_name, contents=contents, config=types.GenerateContentConfig(system_instruction=sys_instruction))
                 return res.text
             except Exception:
                 continue
-        time.sleep(1.5)
+        time.sleep(1.0)
     return "الخادم مشغول حالياً، يرجى المحاولة مرة أخرى."
 with st.sidebar:
     st.markdown("<div class='brand-box'><p class='brand-title'>ANAS AI</p><p class='brand-sub'>تطوير وبرمجة: أنس إبراهيم</p></div>", unsafe_allow_html=True)
@@ -207,15 +213,15 @@ if st.session_state.mode == "chat":
             st.markdown(msg["content"])
             if msg["role"] == "assistant":
                 tables = extract_markdown_tables(msg["content"])
-                cols = st.columns([1, 1, 3])
-                with cols[0]:
+                col_read, col_tbl, col_empty = st.columns([1, 1, 3])
+                with col_read:
                     if st.button("قراءة الإجابة", key=f"read_{idx}"):
                         asyncio.run(synthesize_audio(msg["content"], "read_msg.mp3"))
                         with open("read_msg.mp3", "rb") as f:
                             st.session_state.read_audio_b64 = base64.b64encode(f.read()).decode()
                         st.rerun()
                 if tables:
-                    with cols[1]:
+                    with col_tbl:
                         st.download_button(label="حفظ الجدول", data="\n\n".join(tables), file_name=f"AnasAI_Table_{idx+1}.md", mime="text/markdown", key=f"tbl_{idx}")
 
     if prompt := st.chat_input("اكتب رسالتك هنا..."):
@@ -264,7 +270,7 @@ elif st.session_state.mode == "voice":
 
     if st.session_state.voice_last_reply:
         st.divider()
-        col_b1, col_b2, col_b3 = st.columns()
+        col_b1, col_b2, col_b3 = st.columns([1, 2, 1])
         with col_b2:
             if st.button("إظهار / إخفاء نص الإجابة", use_container_width=True):
                 st.session_state.show_voice_text = not st.session_state.show_voice_text
