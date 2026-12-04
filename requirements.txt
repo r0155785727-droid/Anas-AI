@@ -1,8 +1,6 @@
 streamlit
-google-genai
-pypdf
-pillow
+google-genai>=1.0.0
 supabase
-edge-tts
+pypdf
+gTTS
 langdetect
-
