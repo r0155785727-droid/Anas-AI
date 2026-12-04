@@ -93,7 +93,7 @@ def get_audio_b64_cached(text):
 
 def ask_gemini_stream(contents, sys_instruction):
     last_error = ""
-    for model_name in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3-flash-preview", "gemini-2.5-pro"]:
+    for model_name in ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-pro"]:
         try:
             response = gemini_client.models.generate_content_stream(model=model_name, contents=contents, config=types.GenerateContentConfig(system_instruction=sys_instruction))
             for chunk in response:
@@ -102,15 +102,6 @@ def ask_gemini_stream(contents, sys_instruction):
         except Exception as e:
             last_error = str(e)
             continue
-    try:
-        for m in gemini_client.models.list():
-            if "generateContent" in (m.supported_actions or []) and "flash" in m.name:
-                response = gemini_client.models.generate_content_stream(model=m.name, contents=contents, config=types.GenerateContentConfig(system_instruction=sys_instruction))
-                for chunk in response:
-                    if chunk.text: yield chunk.text
-                return
-    except Exception as e:
-        last_error = str(e)
     yield f"حدث خطأ في الاتصال: {last_error}"
 
 def set_mode(new_mode):
@@ -275,3 +266,4 @@ elif st.session_state.mode == "study":
             st.success("تم حفظ الدرس في جلستك الحالية بنجاح!")
         else:
             st.info("قم بتوليد شرح لدرس أولاً ليتم حفظه.")
+
