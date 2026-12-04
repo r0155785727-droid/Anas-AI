@@ -2,7 +2,8 @@ import streamlit as st
 from google import genai
 from google.genai import types
 from supabase import create_client
-import base64, pypdf, asyncio, edge_tts, os, re, io
+import base64, pypdf, os, re, io
+from gtts import gTTS
 from langdetect import detect
 
 st.set_page_config(page_title="Anas AI", page_icon="logo.png", layout="wide", initial_sidebar_state="expanded")
@@ -79,33 +80,29 @@ for key, default in [
 def is_valid_email(email):
     return bool(re.match(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", email.strip()))
 
-def get_voice_for_lang(text):
-    try: lang = detect(text)
-    except Exception: lang = "ar"
-    voices = {"ar": "ar-EG-ShakirNeural", "en": "en-US-GuyNeural", "fr": "fr-FR-HenriNeural", "es": "es-ES-AlvaroNeural", "de": "de-DE-ConradNeural", "tr": "tr-TR-AhmetNeural"}
-    return voices.get(lang, "ar-EG-ShakirNeural")
-
-async def _generate_tts_bytes(text):
-    clean_text = re.sub(r'[*#`_~>\[\]\(\)|-]', ' ', text)
-    communicate = edge_tts.Communicate(clean_text, get_voice_for_lang(clean_text))
-    audio_data = b""
-    async for chunk in communicate.stream():
-        if chunk["type"] == "audio": audio_data += chunk["data"]
-    return audio_data
-
 @st.cache_data(show_spinner=False)
 def get_audio_b64_cached(text):
-    return base64.b64encode(asyncio.run(_generate_tts_bytes(text))).decode()
+    clean_text = re.sub(r'[*#`_~>\[\]\(\)|-]', ' ', text)
+    try: lang = detect(clean_text)
+    except Exception: lang = "ar"
+    supported = ["ar", "en", "fr", "es", "de", "tr", "it", "ru", "ja", "ko", "zh-cn"]
+    tts = gTTS(text=clean_text, lang=lang if lang in supported else "ar")
+    fp = io.BytesIO()
+    tts.write_to_fp(fp)
+    return base64.b64encode(fp.getvalue()).decode()
 
 def ask_gemini_stream(contents, sys_instruction):
-    for model_name in ["gemini-2.5-flash-lite", "gemini-2.5-flash"]:
+    last_error = ""
+    for model_name in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
         try:
             response = gemini_client.models.generate_content_stream(model=model_name, contents=contents, config=types.GenerateContentConfig(system_instruction=sys_instruction))
             for chunk in response:
                 if chunk.text: yield chunk.text
             return
-        except Exception: continue
-    yield "عذراً، الخادم مشغول حالياً. يرجى المحاولة مرة أخرى."
+        except Exception as e:
+            last_error = str(e)
+            continue
+    yield f"حدث خطأ في الاتصال: {last_error}"
 
 def set_mode(new_mode):
     st.session_state.mode = new_mode
@@ -165,7 +162,6 @@ with st.sidebar:
             st.session_state.logged_in = False
             st.session_state.user_email = ""
             st.rerun()
-
 if st.session_state.mode == "chat":
     st.markdown("<h1 class='main-header'>المحادثة الذكية</h1>", unsafe_allow_html=True)
     for idx, msg in enumerate(st.session_state.messages):
